@@ -30,24 +30,27 @@ describe('Import CAPD RKE2 Cluster', {tags: ['@short', '@capdr']}, () => {
   });
 
   context('[SETUP]', () => {
-    it('Setup the namespace for importing', () => {
+    qase(779, it('Setup the namespace for importing', () => {
       cy.namespaceAutoImport('Disable');
     })
+    );
 
-    it('Create Docker Auth Secret', () => {
+    qase(780, it('Create Docker Auth Secret', () => {
       // Prevention for Docker.io rate limiting
       cy.createDockerAuthSecret();
     })
+    );
 
-    it('Add CAPD RKE2 ClusterClass Fleet Repo', () => {
+    qase(781, it('Add CAPD RKE2 ClusterClass Fleet Repo', () => {
       cy.addFleetGitRepo(clusterClassRepoName, vars.turtlesRepoUrl, vars.classBranch, classesPath, vars.capiClassesNS)
       // Go to CAPI > ClusterClass to ensure the clusterclass is created
       cy.checkCAPIClusterClass(classNamePrefix);
     })
+    );
   })
 
   context('[CLUSTER-IMPORT]', () => {
-    it('Import CAPD RKE2 cluster using YAML', () => {
+    qase(782, it('Import CAPD RKE2 cluster using YAML', () => {
       cy.readFile(clusterFileName).then((data) => {
         data = data.replace(/replace_cluster_name/g, clusterName)
         data = data.replace(/replace_rke2_version/g, vars.rke2Version)
@@ -61,8 +64,9 @@ describe('Import CAPD RKE2 Cluster', {tags: ['@short', '@capdr']}, () => {
       // Check CAPI cluster status
       cy.checkCAPIClusterCPInitialized(clusterName);
     })
+    );
 
-    it('Auto import child CAPD cluster', () => {
+    qase(783, it('Auto import child CAPD cluster', () => {
       // Go to Cluster Management > CAPI > Clusters and check if the cluster has provisioned
       cy.checkCAPIClusterProvisioned(clusterName, timeout);
        // Check child cluster is created and auto-imported
@@ -78,10 +82,11 @@ describe('Import CAPD RKE2 Cluster', {tags: ['@short', '@capdr']}, () => {
       // Ensuring cluster is provisioned also ensures all the Cluster Management > Advanced > Machines for the given cluster are Active.
       cy.checkCAPIClusterActive(clusterName, timeout);
     })
+    );
   })
 
   context('[CLUSTER-OPERATIONS]', () => {
-    it('Check the fleet-addon annotation and finalizer is not set on clusters', () => {
+    qase(784, it('Check the fleet-addon annotation and finalizer is not set on clusters', () => {
       // Check the externally-managed annotation is not set on Rancher management cluster
       cy.checkExternalFleetAnnotation(clusterName, false);
 
@@ -89,12 +94,14 @@ describe('Import CAPD RKE2 Cluster', {tags: ['@short', '@capdr']}, () => {
       cy.viewCAPIClusterYAML(clusterName);
       cy.checkYAMLText('fleet.addons.cluster.x-k8s.io', false);
     })
+    );
 
-    it('Install App on imported cluster', {retries: 1}, () => {
+    qase(785, it('Install App on imported cluster', {retries: 1}, () => {
       cy.checkChart(clusterName, 'Install', 'Logging', 'cattle-logging-system');
     })
+    );
 
-    it("Scale up imported CAPD cluster by patching cluster yaml", () => {
+    qase(786, it("Scale up imported CAPD cluster by patching cluster yaml", () => {
       cy.readFile(clusterFileName).then((data) => {
         data = data.replace(/replicas: 2/g, 'replicas: 3')
 
@@ -112,30 +119,35 @@ describe('Import CAPD RKE2 Cluster', {tags: ['@short', '@capdr']}, () => {
       cy.get('.content > .count', {timeout: timeout}).should('have.text', '3');
       cy.checkCAPIClusterActive(clusterName);
     })
+    );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(787, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {
     if (skipClusterDeletion) {
-      it('Remove imported CAPD cluster from Rancher Manager', () => {
+      qase(788, it('Remove imported CAPD cluster from Rancher Manager', () => {
         // Delete the imported cluster
         // Ensure that the provisioned CAPI cluster still exists
         importedRancherv3ClusterDeletion(clusterName);
       })
+      );
       
-      it('Delete the CAPD cluster', () => {
+      qase(789, it('Delete the CAPD cluster', () => {
           // Remove CAPI Resources related to the cluster
           capiClusterDeletion(clusterName, timeout);
       })
+      );
       
-      it('Delete the ClusterClass fleet repo', () => {
+      qase(790, it('Delete the ClusterClass fleet repo', () => {
         // Remove the clusterclass repo
         cy.removeFleetGitRepo(clusterClassRepoName);
       })
+      );
     }
   })
 });

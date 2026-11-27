@@ -115,10 +115,11 @@ describe('Import CAPG Kubeadm Cluster (Caapf)', {tags: ['@full', '@capgk']}, () 
     })
     );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(773, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

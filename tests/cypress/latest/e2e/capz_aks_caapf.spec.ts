@@ -90,10 +90,11 @@ describe('Import CAPZ AKS Cluster (Caapf)', {tags: ['@full', '@capzaks']}, () =>
       })
     );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(774, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

@@ -220,10 +220,11 @@ describe('Import CAPV RKE2 Cluster (Caapf)', {tags: ['@vsphere', '@capvr']}, () 
     })
     );
 
-    xit('Check for any errors in Turtles logs', () => {
+    qase(765, xit('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

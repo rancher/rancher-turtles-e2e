@@ -48,7 +48,7 @@ describe('Import CAPA RKE2 Cluster (Caapf)', {tags: ['@full', '@capar']}, () => 
     })
     );
 
-    it('Get Cloud credential ID', () => {
+    qase(767, it('Get Cloud credential ID', () => {
       cy.accesMenuSelection(['Cluster Management', 'Cloud Credentials']);
       cy.getBySel('sortable-table-list-container').should('be.visible');
       cy.typeInFilter(providerName);
@@ -58,13 +58,15 @@ describe('Import CAPA RKE2 Cluster (Caapf)', {tags: ['@full', '@capar']}, () => 
         cy.task('suiteLog', `Cloud credential ID: ${ccID}`);
       });
     })
+    );
 
     // HelmOps to be used for this spec
     // AWSClusterStaticIdentity only allows provisioning clusters in "fleet-default"
-    it('Add Applications fleet repo', () => {
+    qase(768, it('Add Applications fleet repo', () => {
       // Add upstream apps repo
       cy.addFleetGitRepo('helm-ops-aws', vars.turtlesRepoUrl, vars.classBranch, 'examples/applications/', vars.fleetDefaultNS);
     })
+    );
     
     qase(116,
       it('Add CAPA RKE2 ClusterClass Fleet Repo and check Applications', () => {
@@ -153,10 +155,11 @@ describe('Import CAPA RKE2 Cluster (Caapf)', {tags: ['@full', '@capar']}, () => 
     })
     );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(769, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

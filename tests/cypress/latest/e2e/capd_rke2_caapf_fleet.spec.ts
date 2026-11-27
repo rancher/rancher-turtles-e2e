@@ -102,7 +102,7 @@ describe('[2.13, 2.14, 2.15] Import CAPD RKE2 (Default CNI) Cluster using Fleet'
     })
     );
 
-    it('Check the fleet-addon annotation and finalizer is not set on clusters', () => {
+    qase(791, it('Check the fleet-addon annotation and finalizer is not set on clusters', () => {
       // Check the externally-managed annotation is not set on Rancher management cluster
       cy.checkExternalFleetAnnotation(clusterName, false);
 
@@ -110,8 +110,9 @@ describe('[2.13, 2.14, 2.15] Import CAPD RKE2 (Default CNI) Cluster using Fleet'
       cy.viewCAPIClusterYAML(clusterName);
       cy.checkYAMLText('fleet.addons.cluster.x-k8s.io', false);
     })
+    );
 
-    it('Check if cluster is registered in Fleet only once', () => {
+    qase(792, it('Check if cluster is registered in Fleet only once', () => {
       cypressLib.accesMenu('Continuous Delivery');
       cy.contains('Dashboard').should('be.visible');
       cypressLib.accesMenu('Clusters');
@@ -122,6 +123,7 @@ describe('[2.13, 2.14, 2.15] Import CAPD RKE2 (Default CNI) Cluster using Fleet'
       // Make sure there is only one registered cluster in fleet (there should be one table row)
       cy.get('table.sortable-table').find(`tbody tr[data-testid="sortable-table-${rowNumber}-row"]`).should('have.length', 1);
     })
+    );
 
     qase(743, it('Check RKE2 Default CNI', () => {
       cy.exploreCluster(clusterName);
