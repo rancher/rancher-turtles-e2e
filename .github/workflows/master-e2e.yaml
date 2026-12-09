@@ -128,8 +128,8 @@ on:
 env:
   PRE_MIGRATION_DEFAULT_RANCHER_VERSION: prime-head/2.12
   POST_MIGRATION_DEFAULT_RANCHER_VERSION: prime-head/2.13
-  PRE_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.14
-  POST_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.15
+  PRE_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.15
+  POST_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.16
 
 jobs:
   determine-milestone:
@@ -465,7 +465,7 @@ jobs:
         run: |
           echo "COMMON_SPECS=$(echo "${{ env.SPECS }}" | tr '\n' ' ')" >> ${GITHUB_ENV}
           # Pre-Upgrade
-          if [[ "$RANCHER_VERSION" == *"2.13"* || "$RANCHER_VERSION" == *"2.14"* ]]; then
+          if [[ "$RANCHER_VERSION" =~ 2\.(13|14|15) ]]; then
             echo "RANCHER_VERSION=$RANCHER_VERSION" >> "$GITHUB_ENV"
           else
             # Default version for pre-upgrade tests
@@ -501,6 +501,8 @@ jobs:
               echo RANCHER_POINT_VERSION="2.14" >> ${GITHUB_ENV}
             elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.14 ]]; then
               echo RANCHER_POINT_VERSION="2.15" >> ${GITHUB_ENV}
+            elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.15 ]]; then
+              echo RANCHER_POINT_VERSION="2.16" >> ${GITHUB_ENV}
             fi
           fi
       - name: Set rancher/turtles repo branch
@@ -517,6 +519,8 @@ jobs:
               echo "TURTLES_BRANCH=release/v0.26" >> ${GITHUB_ENV}
             elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.14 ]]; then
               echo "TURTLES_BRANCH=release/v0.27" >> ${GITHUB_ENV}
+            elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.15 ]]; then
+              echo "TURTLES_BRANCH=release/v0.28" >> ${GITHUB_ENV}
             fi
 
           # Fresh-install tests
@@ -656,8 +660,8 @@ jobs:
             echo "ERROR: Migration is only allowed from 2.12 Rancher Version"
             exit 1
           fi
-          if [[ "${{ inputs.grep_test_by_tag }}" =~ "@upgrade" && ! "$RANCHER_VERSION" =~ 2\.(13|14) ]]; then
-            echo "ERROR: Upgrade is only allowed from 2.13, 2.14 Rancher Version"
+          if [[ "${{ inputs.grep_test_by_tag }}" =~ "@upgrade" && ! "$RANCHER_VERSION" =~ 2\.(13|14|15) ]]; then
+            echo "ERROR: Upgrade is only allowed from 2.13, 2.14, 2.15 Rancher Version"
             exit 1
           fi
       - name: Install Rancher Manager
@@ -775,13 +779,13 @@ jobs:
         run: |
           RANCHER_UPGRADE_VERSION="${{ inputs.rancher_upgrade_version }}"
           # Post-Upgrade
-          if [[ "$RANCHER_VERSION" == *"2.13"* && "$RANCHER_UPGRADE_VERSION" == *"2.14"* || "$RANCHER_VERSION" == *"2.14"* && "$RANCHER_UPGRADE_VERSION" == *"2.15"* ]]; then
+          if [[ "$RANCHER_VERSION" == *"2.13"* && "$RANCHER_UPGRADE_VERSION" == *"2.14"* || "$RANCHER_VERSION" == *"2.14"* && "$RANCHER_UPGRADE_VERSION" == *"2.15"* || "$RANCHER_VERSION" == *"2.15"* && "$RANCHER_UPGRADE_VERSION" == *"2.16"* ]]; then
             echo "RANCHER_VERSION=$RANCHER_UPGRADE_VERSION" >> "$GITHUB_ENV"
           elif [ -z "$RANCHER_UPGRADE_VERSION" ]; then
             # Default version for post-upgrade tests
             echo "RANCHER_VERSION=${{ env.POST_UPGRADE_DEFAULT_RANCHER_VERSION }}" >> "$GITHUB_ENV"
           else
-            echo "ERROR: Upgrade is only allowed to 2.14, 2.15 Rancher Versions"
+            echo "ERROR: Upgrade is only allowed to 2.14, 2.15, 2.16 Rancher Versions"
             exit 1
           fi
       - name: Upgrade Rancher Manager
