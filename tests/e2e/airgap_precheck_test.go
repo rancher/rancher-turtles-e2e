@@ -187,6 +187,8 @@ var _ = Describe("E2E - Airgap Precheck Tests", Label("airgap"), func() {
 					vRke2 = matches[1]
 				case "kubeadm":
 					vKubeadm = matches[1]
+					// Convert to OCI-compatible format (replace '+' with '_') - only in case the version contains '+' like on 2.16
+					vKubeadm = strings.ReplaceAll(vKubeadm, "+", "_")
 				}
 			}
 
