@@ -1,5 +1,5 @@
 import '../support/commands';
-import {getClusterName, isRancherUpgraded, isAPIv1beta1, skipClusterDeletion} from '../support/utils';
+import {getClusterName, isRancherUpgraded, isAPIv1beta1, skipClusterDeletion, isRancherManagerVersion, isUseCAAPFFeatureSupported} from '../support/utils';
 import {capdResourcesCleanup, capiClusterDeletion, importedRancherv3ClusterDeletion} from "../support/cleanup_support";
 import {vars} from '../support/variables';
 
@@ -10,7 +10,7 @@ describe('Import CAPD RKE2 Cluster for Upgrade', {tags: '@upgrade'}, () => {
   const clusterName = getClusterName(classNamePrefix)
   const classesPath = 'examples/clusterclasses/docker/rke2'
   const clusterClassRepoName = 'docker-rke2-clusterclass'
-  const clusterFileName = isAPIv1beta1 ? "./fixtures/docker/capd-rke2-cluster-v1beta1-caapf.yaml" : "./fixtures/docker/capd-rke2-cluster-caapf.yaml"
+  const clusterFileName = isAPIv1beta1 ? "./fixtures/docker/capd-rke2-cluster-v1beta1-caapf.yaml" : isUseCAAPFFeatureSupported ? "./fixtures/docker/capd-rke2-cluster-caapf.yaml" : './fixtures/docker/capd-rke2-cluster.yaml'
 
   beforeEach(() => {
     cy.login();
@@ -93,12 +93,14 @@ describe('Import CAPD RKE2 Cluster for Upgrade', {tags: '@upgrade'}, () => {
       );
 
       qase(457, it('Check the fleet-addon annotation and finalizer is set on clusters', () => {
+        let status = isRancherManagerVersion('>=2.16')? false: true
+        
         // Check the externally-managed annotation is set on Rancher management cluster
-        cy.checkExternalFleetAnnotation(clusterName, true);
+        cy.checkExternalFleetAnnotation(clusterName, status);
 
         // Check the finalizer is set on CAPI cluster
         cy.viewCAPIClusterYAML(clusterName);
-        cy.checkYAMLText('fleet.addons.cluster.x-k8s.io', true);
+        cy.checkYAMLText('fleet.addons.cluster.x-k8s.io', status);
       })
       );
 
