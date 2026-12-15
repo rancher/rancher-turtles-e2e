@@ -429,7 +429,7 @@ jobs:
       - name: Install helm
         run: |
           HELM_VERSION="3.22.2"
-          HELM_SHA256_AMD64="896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea"
+          HELM_SHA256_AMD64="ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd"
           HELM_SHA256_ARM64="1206981b10ab2ec836a94c9b9041712baf465d58bf89841d57366d4e04c80e7d"
           ARCH=$(uname -m)
           if [[ "$ARCH" == "x86_64" ]]; then
