@@ -430,7 +430,7 @@ jobs:
         run: |
           HELM_VERSION="3.22.2"
           HELM_SHA256_AMD64="896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea"
-          HELM_SHA256_ARM64="4c29e286b279d170fa048ddfc3e4e83dcd069ca9c52102766ba672d7149e694d"
+          HELM_SHA256_ARM64="1206981b10ab2ec836a94c9b9041712baf465d58bf89841d57366d4e04c80e7d"
           ARCH=$(uname -m)
           if [[ "$ARCH" == "x86_64" ]]; then
             HELM_SHA256="$HELM_SHA256_AMD64"
