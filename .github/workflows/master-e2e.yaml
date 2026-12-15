@@ -352,7 +352,7 @@ jobs:
       TURTLES_CHART_DEV_VERSION: 108.0.0+up99.99.99
       CONTROLLER_IMG: localhost:5000/rancher/turtles
       BROWSER: chrome
-      CYPRESS_DOCKER: 'cypress/included:16.3.0@sha256:3efa8d156a094a6c13ddf3fba616e97f7492706685064b75a39823e1147eca97'
+      CYPRESS_DOCKER: 'cypress/included:16.5.1@sha256:82e8c3672e3c775d3da6510e6d221080d5a0ce6d8eb9a8b734498a921f6e6482'
       RANCHER_TURTLES_E2E_BRANCH: ${{ github.ref_name }}
       IS_RANCHER_UPGRADED: false
       # Inputs
