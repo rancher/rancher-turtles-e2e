@@ -55,6 +55,6 @@
     "eslint-plugin-cypress": "^7.0.0"
   },
   "allowScripts": {
-    "cypress@16.5.1": true
+    "cypress@16.6.0": true
   }
 }
