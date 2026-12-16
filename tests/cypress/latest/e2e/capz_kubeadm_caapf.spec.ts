@@ -107,10 +107,11 @@ describe('Import CAPZ Kubeadm Cluster (Caapf)', {tags: ['@full', '@capzk']}, () 
     })
     );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(776, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

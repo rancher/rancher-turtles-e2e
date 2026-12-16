@@ -109,10 +109,11 @@ describe('Import CAPZ RKE2 Cluster (Caapf)', {tags: ['@full', '@capzr']}, () => 
     })
     );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(775, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

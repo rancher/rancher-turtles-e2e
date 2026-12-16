@@ -91,10 +91,11 @@ describe('Import CAPG GKE Cluster (Caapf)', {tags: ['@full', '@capgke']}, () => 
       })
     );
 
-    it('Check for any errors in Turtles logs', () => {
+    qase(772, it('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {

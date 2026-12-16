@@ -131,10 +131,11 @@ describe('Import CAPV Kubeadm Cluster (Caapf)', {tags: ['@vsphere', '@capvk']}, 
     })
     );
 
-    xit('Check for any errors in Turtles logs', () => {
+    qase(766, xit('Check for any errors in Turtles logs', () => {
       // Check for any errors
       cy.filterPodErrorLogs('rancher-turtles-controller-manager');
     })
+    );
   })
 
   context('[TEARDOWN]', () => {
