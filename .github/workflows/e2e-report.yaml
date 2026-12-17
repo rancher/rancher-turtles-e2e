@@ -1,0 +1,28 @@
+# Pass/fail report of UI-E2E and UI-E2E (multi-tags) runs whose title contains the given text,
+# written to the job summary
+name: E2E test report
+run-name: E2E test report - `${{ inputs.title_contains }}`
+
+on:
+  workflow_dispatch:
+    inputs:
+      title_contains:
+        description: Include runs whose title contains this text (case-insensitive), e.g. `prime-head/2.16`, `@full` or `[123]`
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE_CONTAINS: ${{ inputs.title_contains }}
+        run: python3 -I .github/scripts/e2e-report.py "${TITLE_CONTAINS}" >> "${GITHUB_STEP_SUMMARY}"
