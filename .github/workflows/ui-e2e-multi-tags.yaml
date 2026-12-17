@@ -70,7 +70,7 @@ jobs:
         env:
           TAGS: ${{ inputs.grep_test_by_tag }}
         run: |
-          # "@short @full @install" -> ["@full","@short"] (@install is added back to every run)
+          # "@install @short @full" -> ["@full","@short"] (@install is added back to every run)
           TAGS=$(jq -cRn --arg tags "${TAGS}" '
             [ $tags | splits(" +") | select(. != "" and . != "@install") ] | unique')
           echo "tags=${TAGS}" | tee -a "${GITHUB_OUTPUT}"
@@ -81,6 +81,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # To re-trigger a failed matrix-tag run, re-run its `determine-runner` job instead of only the failed job,
+        # so that the whole pipeline for that tag, including a fresh runner, is recreated.
         tag: ${{ fromJSON(needs.prepare.outputs.tags) }}
     uses: ./.github/workflows/master-e2e.yaml
     secrets:
