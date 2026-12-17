@@ -1,9 +1,23 @@
 import {defineConfig} from 'cypress'
 import {afterSpecHook} from 'cypress-qase-reporter/hooks';
-import {writeFileSync} from 'fs';
+import {mkdirSync, writeFileSync} from 'fs';
+import {basename} from 'path';
 import {plugin as cypressGrepPlugin} from '@cypress/grep/plugin';
 
 const qaseAPIToken = process.env.QASE_API_TOKEN
+
+// Per-spec results, uploaded as an artifact and aggregated by .github/scripts/e2e-report.py
+function writeSpecResults(results?: CypressCommandLine.RunResult) {
+  if (!results) return; // only set in `cypress run`
+  const phase = process.env.IS_RANCHER_UPGRADED === 'true' ? 'after-upgrade' : 'main';
+  mkdirSync('./test-results', {recursive: true});
+  writeFileSync(`./test-results/${phase}-${basename(results.spec.relative)}.json`, JSON.stringify({
+    tags: process.env.GREPTAGS,
+    phase,
+    spec: results.spec.relative,
+    tests: results.tests.map((t) => ({title: t.title, state: t.state, error: t.displayError})),
+  }));
+}
 
 export default defineConfig({
   defaultCommandTimeout: 30000,
@@ -57,7 +71,9 @@ export default defineConfig({
       require('./plugins/index.ts')(on, config);
       require('cypress-qase-reporter/plugin')(on, config);
       require('cypress-qase-reporter/metadata')(on);
+      // Cypress keeps one handler per event, and the qase plugin needs after:run, so results are written here
       on('after:spec', async (spec, results) => {
+        writeSpecResults(results);
         return await afterSpecHook(spec, config);
       });
       on('before:spec', () => {
