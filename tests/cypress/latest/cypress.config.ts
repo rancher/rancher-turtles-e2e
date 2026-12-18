@@ -1,23 +1,9 @@
 import {defineConfig} from 'cypress'
 import {afterSpecHook} from 'cypress-qase-reporter/hooks';
-import {mkdirSync, writeFileSync} from 'fs';
-import {basename} from 'path';
+import {appendFileSync, writeFileSync} from 'fs';
 import {plugin as cypressGrepPlugin} from '@cypress/grep/plugin';
 
 const qaseAPIToken = process.env.QASE_API_TOKEN
-
-// Per-spec results, uploaded as an artifact and aggregated by .github/scripts/e2e-report.py
-function writeSpecResults(results?: CypressCommandLine.RunResult) {
-  if (!results) return; // only set in `cypress run`
-  const phase = process.env.IS_RANCHER_UPGRADED === 'true' ? 'after-upgrade' : 'main';
-  mkdirSync('./test-results', {recursive: true});
-  writeFileSync(`./test-results/${phase}-${basename(results.spec.relative)}.json`, JSON.stringify({
-    tags: process.env.GREPTAGS,
-    phase,
-    spec: results.spec.relative,
-    tests: results.tests.map((t) => ({title: t.title, state: t.state, error: t.displayError})),
-  }));
-}
 
 export default defineConfig({
   defaultCommandTimeout: 30000,
@@ -71,9 +57,20 @@ export default defineConfig({
       require('./plugins/index.ts')(on, config);
       require('cypress-qase-reporter/plugin')(on, config);
       require('cypress-qase-reporter/metadata')(on);
-      // Cypress keeps one handler per event, and the qase plugin needs after:run, so results are written here
+      // Cypress keeps one handler per event, and the qase plugin needs after:run, so results are written here:
+      // one line per failed test in failed-tests.jsonl, uploaded as an artifact and aggregated by .github/scripts/e2e-report.py.
+      // No type annotations: this file must stay valid JavaScript.
       on('after:spec', async (spec, results) => {
-        writeSpecResults(results);
+        for (const t of results?.tests ?? []) { // results is only set in `cypress run`
+          if (t.state !== 'failed') continue;
+          appendFileSync('./failed-tests.jsonl', JSON.stringify({
+            tags: process.env.GREPTAGS,
+            phase: process.env.IS_RANCHER_UPGRADED === 'true' ? 'after-upgrade' : 'main',
+            spec: spec.relative,
+            title: t.title,
+            error: (t.displayError ?? '').trim().split('\n')[0].slice(0, 200), // the message; the stack trace follows
+          }) + '\n');
+        }
         return await afterSpecHook(spec, config);
       });
       on('before:spec', () => {
