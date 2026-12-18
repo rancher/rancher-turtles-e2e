@@ -853,6 +853,16 @@ jobs:
           retention-days: 7
           archive: 'false'
           if-no-files-found: ignore
+      - name: Upload test results
+        # Written by cypress.config.ts only if a test failed, aggregated by .github/scripts/e2e-report.py
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-tests-${{ inputs.cluster_name_suffix }}
+          path: tests/cypress/latest/failed-tests.jsonl
+          retention-days: 30
+          if-no-files-found: ignore
+          overwrite: true # a re-run job replaces its earlier results
       - name: Collect cluster logs
         env:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
