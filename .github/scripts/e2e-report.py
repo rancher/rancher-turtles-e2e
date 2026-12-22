@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Markdown pass/fail report of UI-E2E runs whose title contains the given text: e2e-report.py <text>
 
-Cancelled runs are skipped and passed runs only listed. For failed runs, the failed tests and their errors
+Cancelled runs are skipped; passed and in-progress runs only listed. For failed runs, the failed tests and their errors
 come from the `failed-tests-*` artifacts of master-e2e.yaml, or the failed step if no test failed.
 """
 
@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 WORKFLOWS = ["ui-e2e.yaml", "ui-e2e-multi-tags.yaml"]
-LIMIT = 100  # most recent completed runs listed per workflow
+LIMIT = 100  # most recent runs listed per workflow
 
 
 def gh(*args, check=True):
@@ -67,12 +67,15 @@ def result(entry):
 
 def main():
     text = sys.argv[1]
-    entries = []
+    entries, in_progress = [], []
     with tempfile.TemporaryDirectory() as workdir:
         for workflow in WORKFLOWS:
-            for run in json.loads(gh("run", "list", "--workflow", workflow, "--status", "completed", "--limit", str(LIMIT),
-                                     "--json", "databaseId,displayTitle,conclusion,url")):
+            for run in json.loads(gh("run", "list", "--workflow", workflow, "--limit", str(LIMIT),
+                                     "--json", "databaseId,displayTitle,status,conclusion,url")):
                 if text.lower() not in run["displayTitle"].lower():
+                    continue
+                if run["status"] != "completed":  # queued, in progress, waiting, ...
+                    in_progress.append(run)
                     continue
                 if run["conclusion"] == "cancelled":
                     # stderr: shown in the job log, while stdout becomes the job summary
@@ -84,10 +87,13 @@ def main():
                     entries += analyze(run, workdir)
 
     passed = sum(not e["failed"] for e in entries)
-    print(f"# {'✅' if entries and passed == len(entries) else '❌'} UI-E2E test report: `{text}`\n")
-    print(f"Runs whose title contains `{text}`, from the last {LIMIT} completed runs of each workflow: **{passed}/{len(entries)} "
-          f"e2e job(s) passed, {sum(len(e['tests']) for e in entries)} failed test(s)**.\n")
+    print(f"# UI-E2E test report: `{text}`\n")
+    print(f"Runs whose title contains `{text}`, from the last {LIMIT} runs of each workflow: **{passed}/{len(entries)} "
+          f"e2e job(s) passed, {sum(len(e['tests']) for e in entries)} failed test(s)"
+          + (f", {len(in_progress)} run(s) in progress" if in_progress else "") + "**.\n")
     print("| Run | Tag | Result |\n|---|---|---|")
+    for run in in_progress:  # not counted above, as they have no result yet
+        print(f"| [{cell(run['displayTitle'])}]({run['url']}) |  | ⏳ in progress |")
     for e in entries:
         tag = f"`{e['tag']}`" if e["tag"] else ""
         print(f"| [{cell(e['run']['displayTitle'])}]({e['run']['url']}) | {tag} | {result(e)} |")
