@@ -917,15 +917,20 @@ jobs:
           archive: 'false'
           if-no-files-found: ignore
 
+      - name: Prepare test results
+        # Written by cypress.config.ts only if a test failed; created empty otherwise, so that a re-run job
+        # always uploads and overwrites the failed tests of its earlier attempt
+        if: ${{ always() }}
+        run: mkdir -p tests/cypress/latest/test-results && touch tests/cypress/latest/test-results/failed-tests.jsonl
+
       - name: Upload test results
-        # Written by cypress.config.ts only if a test failed, aggregated by .github/scripts/e2e-report.py
+        # Aggregated by .github/scripts/e2e-report.py
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failed-tests-${{ inputs.cluster_name_suffix }}
           path: tests/cypress/latest/test-results
           retention-days: 30
-          if-no-files-found: ignore
           overwrite: true # a re-run job replaces its earlier results
 
       - name: Collect cluster logs
