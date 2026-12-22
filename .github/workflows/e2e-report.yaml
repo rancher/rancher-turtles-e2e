@@ -24,5 +24,7 @@ jobs:
       - name: Build report
         env:
           GH_TOKEN: ${{ github.token }}
+          # TEMPORARY: read runs from the upstream repo instead of the repo this workflow runs in
+          GH_REPO: rancher/rancher-turtles-e2e
           TITLE_CONTAINS: ${{ inputs.title_contains }}
         run: python3 -I .github/scripts/e2e-report.py "${TITLE_CONTAINS}" >> "${GITHUB_STEP_SUMMARY}"
