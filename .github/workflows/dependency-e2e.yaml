@@ -29,7 +29,7 @@ jobs:
       azure_client_secret: ""
       azure_subscription_id: ""
       qase_api_token: ""
-      vsphere_secrets_json_base64: ""
+      vsphere_secrets_json_base64: "e30=" # base64 of {}, the log collector requires a non-empty value
       vsphere_endpoints_list: ""
       prime_artifacts_url: ""
 
