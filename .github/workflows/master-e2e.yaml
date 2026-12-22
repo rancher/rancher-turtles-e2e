@@ -118,8 +118,9 @@ on:
         description: Skip CAPI cluster and fleet repo deletion tests
         type: boolean
       cluster_name_suffix:
-        description: Suffix to be used in cluster name (default - github.run_number)
+        description: Suffix to be used in cluster and artifact names (default - github.run_number)
         type: string
+        default: ${{ github.run_number }}
       target_build_type:
         description: Build type for turtles_dev_chart (prime|community)
         type: string
@@ -128,8 +129,8 @@ on:
 env:
   PRE_MIGRATION_DEFAULT_RANCHER_VERSION: prime-head/2.12
   POST_MIGRATION_DEFAULT_RANCHER_VERSION: prime-head/2.13
-  PRE_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.14
-  POST_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.15
+  PRE_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.15
+  POST_UPGRADE_DEFAULT_RANCHER_VERSION: prime-head/2.16
 
 jobs:
   determine-milestone:
@@ -252,6 +253,7 @@ jobs:
       # actions/checkout MUST come before auth
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Generate UUID and Runner hostname
         id: generator
         run: |
@@ -266,6 +268,7 @@ jobs:
             echo "uuid=${UUID//-}" >> ${GITHUB_OUTPUT}
             echo "runner=${GH_REPO//\//-}-ci-${UUID//-}" >> ${GITHUB_OUTPUT}
           fi
+
       - name: Cleanup vsphere runner if needed
         if: ${{ needs.determine-runner.outputs.initial-runner == 'vsphere' }}
         run: |
@@ -273,14 +276,17 @@ jobs:
           if [ -f /usr/local/bin/k3s ]; then
             cd tests && make vsphere-runner-cleanup
           fi
+
       - name: Authenticate to GCP
         if: ${{ needs.determine-runner.outputs.initial-runner != 'vsphere' }}
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           credentials_json: ${{ secrets.gcp_credentials }}
+
       - name: Setup gcloud
         if: ${{ needs.determine-runner.outputs.initial-runner != 'vsphere' }}
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
       - name: Create runner
         if: ${{ needs.determine-runner.outputs.initial-runner != 'vsphere' }}
         run: |
@@ -288,6 +294,7 @@ jobs:
             --source-instance-template ${{ inputs.runner_template }} \
             --zone ${{ inputs.zone }} \
             --labels=owner=${{ github.actor }},team=highlander-qa,runner=${{ github.run_number }}
+
       - name: Create GCP secrets
         if: ${{ needs.determine-runner.outputs.initial-runner != 'vsphere' }}
         run: |
@@ -295,6 +302,7 @@ jobs:
             | gcloud secrets create PAT_TOKEN_${{ steps.generator.outputs.uuid }} --ttl="36000s" --quiet --data-file=-
           echo -n ${{ github.repository }} \
             | gcloud secrets create GH_REPO_${{ steps.generator.outputs.uuid }} --ttl="36000s" --quiet --data-file=-
+
       - name: Get public dns name in GCP
         id: dns
         run: |
@@ -420,12 +428,14 @@ jobs:
         run: |
           echo "/usr/local/bin/" >> ${GITHUB_PATH}
           echo 'Defaults secure_path="/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin"' | sudo tee /etc/sudoers.d/0-custom_secure_path
+
       # To be removed if hitting pull ratelimits
       - name: Log in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.docker_auth_username }}
           password: ${{ secrets.docker_auth_password }}
+
       - name: Install helm
         run: |
           HELM_VERSION="3.22.2"
@@ -442,6 +452,7 @@ jobs:
           curl -sk https://get.helm.sh/helm-v${HELM_VERSION}-linux-${RELEASE_ARCH}.tar.gz -o helm.tar.gz
           echo "${HELM_SHA256}  helm.tar.gz" | sha256sum -c -
           sudo tar -xzf helm.tar.gz --strip-components=1 -C /usr/local/bin/ linux-${RELEASE_ARCH}/helm && rm helm.tar.gz
+
       - name: Set Rancher Manager version for Installation
         run: |
           # Default version for tests
@@ -465,7 +476,7 @@ jobs:
         run: |
           echo "COMMON_SPECS=$(echo "${{ env.SPECS }}" | tr '\n' ' ')" >> ${GITHUB_ENV}
           # Pre-Upgrade
-          if [[ "$RANCHER_VERSION" == *"2.13"* || "$RANCHER_VERSION" == *"2.14"* ]]; then
+          if [[ "$RANCHER_VERSION" =~ 2\.(13|14|15) ]]; then
             echo "RANCHER_VERSION=$RANCHER_VERSION" >> "$GITHUB_ENV"
           else
             # Default version for pre-upgrade tests
@@ -501,8 +512,11 @@ jobs:
               echo RANCHER_POINT_VERSION="2.14" >> ${GITHUB_ENV}
             elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.14 ]]; then
               echo RANCHER_POINT_VERSION="2.15" >> ${GITHUB_ENV}
+            elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.15 ]]; then
+              echo RANCHER_POINT_VERSION="2.16" >> ${GITHUB_ENV}
             fi
           fi
+
       - name: Set rancher/turtles repo branch
         if: ${{ inputs.turtles_dev_chart == true }}
         run: |
@@ -517,6 +531,8 @@ jobs:
               echo "TURTLES_BRANCH=release/v0.26" >> ${GITHUB_ENV}
             elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.14 ]]; then
               echo "TURTLES_BRANCH=release/v0.27" >> ${GITHUB_ENV}
+            elif [[ "${{ env.RANCHER_VERSION }}" =~ 2.15 ]]; then
+              echo "TURTLES_BRANCH=release/v0.28" >> ${GITHUB_ENV}
             fi
 
           # Fresh-install tests
@@ -533,6 +549,7 @@ jobs:
               echo "TURTLES_BRANCH=${{ env.TURTLES_BRANCH }}" >> ${GITHUB_ENV}
             fi
           fi
+
       - name: Set k3s Install version
         run: |
           if [[ "${{ env.RANCHER_VERSION }}" =~ (2\.12) ]]; then
@@ -544,13 +561,14 @@ jobs:
           fi
 
       # Checkout into r/turtles repo if dev=true to build turtles and providers chart;
-      # or if it's a migration test, then to copy the provider migration script
+      # or if it's a migration/upgrade test, then to copy the providers-migration or caapf-migration script
       - name: Check out rancher/turtles repo
-        if: ${{ inputs.turtles_dev_chart == true || contains(inputs.grep_test_by_tag, '@migration') }}
+        if: ${{ inputs.turtles_dev_chart == true || contains(inputs.grep_test_by_tag, '@migration') || contains(inputs.grep_test_by_tag, '@upgrade') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.TURTLES_REPO }}
           ref: ${{ env.TURTLES_BRANCH }}
+
       - name: Install Go
         if: ${{ inputs.turtles_dev_chart == true }}
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -606,12 +624,19 @@ jobs:
           # Note allow port tcp/4080 by a firewall rule on GCP
           docker run --name git-http-backend -d -p 4080:80 -v /tmp/system-charts:/git thehejik/git-http-backend:v0.1@sha256:f3be174899b07ef09c32610e224984e09fc7ff2364cc1d634fd32a8b03da9c9d
 
-      - name: Copy Migration Script (to be run after migration from 2.12 to 2.13)
+      - name: Copy Providers Migration Script (to be run after migration from 2.12 to 2.13)
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') }}
         run: |
           # Migration script from rancher/turtles
           cp scripts/migrate-providers-ownership.sh /tmp
           chmod +x /tmp/migrate-providers-ownership.sh
+
+      - name: Copy Caapf Migration Script (to be run for upgrade from 2.15 to 2.16)
+        if: ${{ contains(inputs.grep_test_by_tag, '@upgrade') }}
+        run: |
+          # Migration script from rancher/turtles
+          cp scripts/migrate-caapf.sh /tmp
+          chmod +x /tmp/migrate-caapf.sh
 
       # Copy chart files from turtles repo to local system/runner
       - name: Copy turtles chart files
@@ -625,24 +650,34 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Install Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           cache: false
           go-version-file: tests/go.mod
+
       - name: Copy turtles chart files for chartmuseum
         if: ${{ inputs.turtles_dev_chart == true }}
         run: |
           cp ${{ runner.temp }}/rancher-turtles-${{ env.TAG }}.tgz ${{ github.workspace }}/tests/assets
+
       - name: Copy turtles providers chart files for chartmuseum
         if: ${{ inputs.turtles_dev_chart == true && (!contains(env.RANCHER_POINT_VERSION, '2.12')) }}
         run: |
           mkdir ${{ github.workspace }}/tests/assets/providers
           cp ${{ runner.temp }}/rancher-turtles-providers-${{ env.TAG }}.tgz ${{ github.workspace }}/tests/assets/providers
-      # Copy migration script from tmp to r/rancher-turtles-e2e workspace
-      - name: Copy Migration Script to r/rancher-turtles-e2e workspace
+
+      # Copy providers-migration script from tmp to r/rancher-turtles-e2e workspace
+      - name: Copy Providers Migration Script to r/rancher-turtles-e2e workspace
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') }}
         run: cp /tmp/migrate-providers-ownership.sh ${{ github.workspace }}/tests/assets/
+
+      # Copy caapf-migration script from tmp to r/rancher-turtles-e2e workspace
+      - name: Copy Caapf Migration Script to r/rancher-turtles-e2e workspace
+        if: ${{ contains(inputs.grep_test_by_tag, '@upgrade') }}
+        run: cp /tmp/migrate-caapf.sh ${{ github.workspace }}/tests/assets/
+
       - name: Inject kube-vip controlplane IP for vsphere into capv-helm-values.yaml
         if: contains(needs.create-runner.outputs.uuid, 'vsphere')
         run: |
@@ -650,21 +685,24 @@ jobs:
           INDEX=$(((${{ github.run_number }} % 3) + 1))
           CP_ENDPOINT_IP=$(echo ${{ secrets.vsphere_endpoints_list }} | cut -d' ' -f${INDEX})
           sed -i "s/replace_cluster_control_plane_endpoint_ip/${CP_ENDPOINT_IP}/" tests/cypress/latest/fixtures/vsphere/capv-helm-values.yaml
+
       - name: Check Rancher Manager version for Pre-Migration, Pre-Upgrade
         run: |
           if [[ "${{ inputs.grep_test_by_tag }}" =~ "@migration" && "$RANCHER_VERSION" != *"2.12"* ]]; then
             echo "ERROR: Migration is only allowed from 2.12 Rancher Version"
             exit 1
           fi
-          if [[ "${{ inputs.grep_test_by_tag }}" =~ "@upgrade" && ! "$RANCHER_VERSION" =~ 2\.(13|14) ]]; then
-            echo "ERROR: Upgrade is only allowed from 2.13, 2.14 Rancher Version"
+          if [[ "${{ inputs.grep_test_by_tag }}" =~ "@upgrade" && ! "$RANCHER_VERSION" =~ 2\.(13|14|15) ]]; then
+            echo "ERROR: Upgrade is only allowed from 2.13, 2.14, 2.15 Rancher Version"
             exit 1
           fi
+
       - name: Install Rancher Manager
         env:
           RANCHER_VERSION: ${{ env.RANCHER_VERSION }}
           PUBLIC_DNS: ${{ needs.create-runner.outputs.public_dns }}
         run: cd tests && make e2e-install-rancher
+
       - name: Extract component versions/information
         id: component
         run: |
@@ -682,13 +720,16 @@ jobs:
           echo "cert_manager_image_version=${CERT_MANAGER_IMAGE_VERSION}" >> ${GITHUB_OUTPUT}
           echo "rm_image_version=${RM_IMAGE_VERSION}" >> ${GITHUB_OUTPUT}
           echo "rm_version=${{ env.RANCHER_VERSION }}" >> ${GITHUB_OUTPUT}
+
       - name: Install Chartmuseum
         if: ${{ inputs.turtles_dev_chart == true }}
         run: cd tests && make e2e-install-chartmuseum
+
       - name: Setup node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: current
+
       - name: Cypress tests
         id: cypress
         env:
@@ -709,6 +750,7 @@ jobs:
             export CHARTMUSEUM_REPO=http://${{ needs.create-runner.outputs.public_dns }}
           fi
           cd tests && make start-cypress-tests
+
       - name: Set milestone_id for current run and store QASE_TESTOPS_RUN_ID for later
         if: ${{ always() && inputs.qase_report == true }}
         id: qase_run_id
@@ -730,6 +772,7 @@ jobs:
               echo "Failed to set milestone ID ${QASE_TESTOPS_MILESTONE_ID} for run ${QASE_TESTOPS_RUN_ID}"
             fi
           fi
+
       - name: Stage Cypress screenshots for upload
         if: ${{ failure() && steps.cypress.outcome != 'skipped' }}
         run: |
@@ -738,6 +781,7 @@ jobs:
           [ -d tests/cypress/latest/screenshots ] || exit 0
           mkdir -p ${{ runner.temp }}/logs-and-screenshots
           mv tests/cypress/latest/screenshots ${{ runner.temp }}/logs-and-screenshots/screenshots
+
       - name: Encrypt Cypress videos
         # Test run video is always captured, so this step uses "always()" condition
         if: ${{ always() && steps.cypress.outcome != 'skipped' }}
@@ -746,16 +790,18 @@ jobs:
         run: |
           bash ${{ env.ARTIFACT_ENCRYPTOR }} \
             tests/cypress/latest/videos \
-            ${{ runner.temp }}/cypress-videos-${{ github.run_number }}.tar.gpg
+            ${{ runner.temp }}/cypress-videos-${{ inputs.cluster_name_suffix }}.tar.gpg
+
       - name: Upload encrypted Cypress videos
         if: ${{ always() && steps.cypress.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cypress-videos-${{ github.run_number }}.tar.gpg
-          path: ${{ runner.temp }}/cypress-videos-${{ github.run_number }}.tar.gpg
+          name: cypress-videos-${{ inputs.cluster_name_suffix }}.tar.gpg
+          path: ${{ runner.temp }}/cypress-videos-${{ inputs.cluster_name_suffix }}.tar.gpg
           retention-days: 7
           archive: 'false'
           if-no-files-found: ignore
+
       - name: Set Rancher Manager version for Post-Migration
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') }}
         run: |
@@ -770,20 +816,27 @@ jobs:
             echo "ERROR: Migration is only allowed to 2.13 Rancher Version"
             exit 1
           fi
+
       - name: Set Rancher Manager version for Post-Upgrade
         if: ${{ contains(inputs.grep_test_by_tag, '@upgrade') }}
         run: |
           RANCHER_UPGRADE_VERSION="${{ inputs.rancher_upgrade_version }}"
           # Post-Upgrade
-          if [[ "$RANCHER_VERSION" == *"2.13"* && "$RANCHER_UPGRADE_VERSION" == *"2.14"* || "$RANCHER_VERSION" == *"2.14"* && "$RANCHER_UPGRADE_VERSION" == *"2.15"* ]]; then
+          if [[ "$RANCHER_VERSION" == *"2.13"* && "$RANCHER_UPGRADE_VERSION" == *"2.14"* || "$RANCHER_VERSION" == *"2.14"* && "$RANCHER_UPGRADE_VERSION" == *"2.15"* || "$RANCHER_VERSION" == *"2.15"* && "$RANCHER_UPGRADE_VERSION" == *"2.16"* ]]; then
             echo "RANCHER_VERSION=$RANCHER_UPGRADE_VERSION" >> "$GITHUB_ENV"
           elif [ -z "$RANCHER_UPGRADE_VERSION" ]; then
             # Default version for post-upgrade tests
             echo "RANCHER_VERSION=${{ env.POST_UPGRADE_DEFAULT_RANCHER_VERSION }}" >> "$GITHUB_ENV"
           else
-            echo "ERROR: Upgrade is only allowed to 2.14, 2.15 Rancher Versions"
+            echo "ERROR: Upgrade is only allowed to 2.14, 2.15, 2.16 Rancher Versions"
             exit 1
           fi
+
+      - name: Run Caapf Migration script pre-phase
+        if: ${{ contains(inputs.grep_test_by_tag, '@upgrade') && contains(env.RANCHER_VERSION, '2.16') }}
+        run: |
+          DRY_RUN=false "${{ github.workspace }}/tests/assets/migrate-caapf.sh" pre
+
       - name: Upgrade Rancher Manager
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') || contains(inputs.grep_test_by_tag, '@upgrade') }}
         env:
@@ -791,6 +844,7 @@ jobs:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
           PUBLIC_DNS: ${{ needs.create-runner.outputs.public_dns }}
         run: cd tests && make e2e-upgrade-rancher
+
       - name: Extract component versions/information after Rancher Upgrade
         id: upgraded_component
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') || contains(inputs.grep_test_by_tag, '@upgrade') }}
@@ -803,10 +857,17 @@ jobs:
           # Export values
           echo "rm_upgraded_image_version=${RM_UPGRADED_IMAGE_VERSION}" >> ${GITHUB_OUTPUT}
           echo "rm_upgraded_version=${{ env.RANCHER_VERSION }}" >> ${GITHUB_OUTPUT}
-      - name: Migration script
+
+      - name: Run Providers Migration script
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') }}
         run: |
           ${{ github.workspace }}/tests/assets/migrate-providers-ownership.sh --adopt docker:capd-system
+
+      - name: Run Caapf Migration script post-phase
+        if: ${{ contains(inputs.grep_test_by_tag, '@upgrade') && contains(env.RANCHER_VERSION, '2.16') }}
+        run: |
+          DRY_RUN=false "${{ github.workspace }}/tests/assets/migrate-caapf.sh" post
+
       - name: Cypress tests - Upgraded Rancher
         id: cypress_upgraded
         if: ${{ contains(inputs.grep_test_by_tag, '@migration') || contains(inputs.grep_test_by_tag, '@upgrade') }}
@@ -826,6 +887,7 @@ jobs:
             export CHARTMUSEUM_REPO=http://${{ needs.create-runner.outputs.public_dns }}
           fi
           cd tests && make start-cypress-tests
+
       - name: Stage Cypress screenshots (after-upgrade) for upload
         if: ${{ failure() && steps.cypress_upgraded.outcome != 'skipped' }}
         run: |
@@ -834,6 +896,7 @@ jobs:
           [ -d tests/cypress/latest/screenshots ] || exit 0
           mkdir -p ${{ runner.temp }}/logs-and-screenshots
           mv tests/cypress/latest/screenshots ${{ runner.temp }}/logs-and-screenshots/screenshots-after-upgrade
+
       - name: Encrypt Cypress videos (after-upgrade)
         # Test run video is always captured, so this step uses "always()" condition
         if: ${{ always() && steps.cypress_upgraded.outcome != 'skipped' }}
@@ -842,16 +905,18 @@ jobs:
         run: |
           bash ${{ env.ARTIFACT_ENCRYPTOR }} \
             tests/cypress/latest/videos \
-            ${{ runner.temp }}/cypress-videos-after-upgrade-${{ github.run_number }}.tar.gpg
+            ${{ runner.temp }}/cypress-videos-after-upgrade-${{ inputs.cluster_name_suffix }}.tar.gpg
+
       - name: Upload encrypted Cypress videos (after-upgrade)
         if: ${{ always() && steps.cypress_upgraded.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cypress-videos-after-upgrade-${{ github.run_number }}.tar.gpg
-          path: ${{ runner.temp }}/cypress-videos-after-upgrade-${{ github.run_number }}.tar.gpg
+          name: cypress-videos-after-upgrade-${{ inputs.cluster_name_suffix }}.tar.gpg
+          path: ${{ runner.temp }}/cypress-videos-after-upgrade-${{ inputs.cluster_name_suffix }}.tar.gpg
           retention-days: 7
           archive: 'false'
           if-no-files-found: ignore
+
       - name: Collect cluster logs
         env:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
@@ -861,6 +926,7 @@ jobs:
           RANCHER_PASSWORD: ${{ secrets.rancher_password }}
         if: always()
         run: bash ${{ env.RANCHER_LOG_COLLECTOR }}
+
       - name: Stage cluster logs for upload
         # Kept separate from collection: the collector is `set -e`, so if it dies
         # partway (curl, checksum, crust-gather) we still want whatever it wrote.
@@ -869,6 +935,7 @@ jobs:
           [ -d ${{ github.workspace }}/logs ] || exit 0
           mkdir -p ${{ runner.temp }}/logs-and-screenshots
           mv ${{ github.workspace }}/logs ${{ runner.temp }}/logs-and-screenshots/logs
+
       - name: Encrypt screenshots and cluster logs
         if: always()
         env:
@@ -876,16 +943,18 @@ jobs:
         run: |
           bash ${{ env.ARTIFACT_ENCRYPTOR }} \
             ${{ runner.temp }}/logs-and-screenshots \
-            ${{ runner.temp }}/logs-and-screenshots-${{ github.run_number }}.tar.gpg
+            ${{ runner.temp }}/logs-and-screenshots-${{ inputs.cluster_name_suffix }}.tar.gpg
+
       - name: Upload encrypted screenshots and cluster logs
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: logs-and-screenshots-${{ github.run_number }}.tar.gpg
-          path: ${{ runner.temp }}/logs-and-screenshots-${{ github.run_number }}.tar.gpg
+          name: logs-and-screenshots-${{ inputs.cluster_name_suffix }}.tar.gpg
+          path: ${{ runner.temp }}/logs-and-screenshots-${{ inputs.cluster_name_suffix }}.tar.gpg
           retention-days: 7
           archive: 'false'
           if-no-files-found: ignore
+
       - name: Add summary
         env:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
@@ -960,16 +1029,20 @@ jobs:
       # actions/checkout MUST come before auth
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Authenticate to GCP
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           credentials_json: ${{ secrets.gcp_credentials }}
+
       - name: Setup gcloud
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
       - name: Delete GCP secrets
         run: |
           gcloud --quiet secrets delete PAT_TOKEN_${{ needs.create-runner.outputs.uuid }} || true
           gcloud --quiet secrets delete GH_REPO_${{ needs.create-runner.outputs.uuid }} || true
+
       - name: Delete runner
         if: ${{ always() && inputs.destroy_runner == true }}
         run: |
@@ -985,6 +1058,7 @@ jobs:
     steps:
       - name: Specify in summary if something has been cancelled
         run: echo "# TEST CANCELLED!" >> ${GITHUB_STEP_SUMMARY}
+
       - name: Complete the QASE run if cancelled
         # Otherwise the cancelled run would stay in "In Progress" state
         run: |
@@ -1038,7 +1112,7 @@ jobs:
           esac
 
           RUN_NAME="[${{ github.run_number }}] Rancher-${{ inputs.rancher_version }} - **${{ inputs.grep_test_by_tag }}** dev=${{ inputs.turtles_dev_chart }} destroy=${{ inputs.destroy_runner }}"
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}"
           NEW_ROW="| [${RUN_NAME}](${RUN_URL}) | ${STATUS} | |"
 
           # Get current PR body

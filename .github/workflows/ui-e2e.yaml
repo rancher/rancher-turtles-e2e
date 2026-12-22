@@ -43,7 +43,7 @@ on:
         default: 'prime'
         type: string
       cluster_name_suffix:
-        description: Suffix to be used in cluster name (default - github.run_number)
+        description: Suffix to be used in cluster and artifacts name (default - github.run_number)
         type: string
       turtles_dev_chart:
         description: Install rancher turtles dev chart
