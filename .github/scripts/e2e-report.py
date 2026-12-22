@@ -61,8 +61,8 @@ def result(entry):
     lines = []
     for t in entry["tests"]:
         upgrade = ", after upgrade" if t["phase"] == "after-upgrade" else ""
-        lines.append(f"<li>{cell(' > '.join(t['title']))} (`{t['spec']}`{upgrade})<blockquote>{cell(t['error'] or '(no error message)')}</blockquote></li>")
-    return f"❌ {len(lines)} failed test(s)<ul>{''.join(lines)}</ul>"  # Markdown lists/quotes don't work in table cells
+        lines.append(f"<li>{cell(' > '.join(t['title']))} (`{t['spec']}`{upgrade})<br>↳ <i>{cell(t['error'] or '(no error message)')}</i></li>")
+    return f"❌ {len(lines)} failed test(s)<ul>{''.join(lines)}</ul>"  # Markdown lists don't work in table cells
 
 
 def main():
