@@ -4,12 +4,13 @@ run-name: >-
   ${{
     github.event_name == 'workflow_dispatch' &&
     format(
-      '[{0}] Rancher-`{1}` - `{2}` destroy={3} dev={4}',
+      '[{0}] {5}Rancher-`{1}` - `{2}` destroy={3} dev={4}',
       github.run_number,
       inputs.rancher_version,
       inputs.grep_test_by_tag,
       inputs.destroy_runner,
-      inputs.turtles_dev_chart
+      inputs.turtles_dev_chart,
+      inputs.release_tag && format('[release={0}] ', inputs.release_tag) || ''
     ) ||
     github.event_name == 'schedule' &&
     (
@@ -26,6 +27,9 @@ run-name: >-
 on:
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: Release being validated (e.g. v0.26.0-rc1), added to the run name if set
+        type: string
       rancher_version:
         description: Rancher Manager version to use for installation/pre-upgrade/pre-migration, format - channel/<version|head_version>[/head_version]
         default: head/2.16
