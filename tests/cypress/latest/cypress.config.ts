@@ -1,6 +1,6 @@
 import {defineConfig} from 'cypress'
 import {afterSpecHook} from 'cypress-qase-reporter/hooks';
-import {appendFileSync, writeFileSync} from 'fs';
+import {appendFileSync, mkdirSync, writeFileSync} from 'fs';
 import {plugin as cypressGrepPlugin} from '@cypress/grep/plugin';
 
 const qaseAPIToken = process.env.QASE_API_TOKEN
@@ -58,12 +58,13 @@ export default defineConfig({
       require('cypress-qase-reporter/plugin')(on, config);
       require('cypress-qase-reporter/metadata')(on);
       // Cypress keeps one handler per event, and the qase plugin needs after:run, so results are written here:
-      // one line per failed test in failed-tests.jsonl, uploaded as an artifact and aggregated by .github/scripts/e2e-report.py.
+      // one line per failed test in test-results/failed-tests.jsonl, uploaded as an artifact and aggregated by .github/scripts/e2e-report.py.
       // No type annotations: this file must stay valid JavaScript.
       on('after:spec', async (spec, results) => {
         for (const t of results?.tests ?? []) { // results is only set in `cypress run`
           if (t.state !== 'failed') continue;
-          appendFileSync('./failed-tests.jsonl', JSON.stringify({
+          mkdirSync('./test-results', {recursive: true});
+          appendFileSync('./test-results/failed-tests.jsonl', JSON.stringify({
             tags: process.env.GREPTAGS,
             phase: process.env.IS_RANCHER_UPGRADED === 'true' ? 'after-upgrade' : 'main',
             spec: spec.relative,

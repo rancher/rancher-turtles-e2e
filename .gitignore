@@ -12,4 +12,4 @@
 /tests/cypress/*/node_modules
 *package-lock.json
 /tests/vendor
-/tests/cypress/*/failed-tests.jsonl
+/tests/cypress/*/test-results
