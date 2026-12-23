@@ -952,7 +952,9 @@ Cypress.Commands.add('addFleetGitRepo', (repoName, repoUrl, branch, paths, targe
   const pathsArray = Array.isArray(paths) ? paths : [paths];
   pathsArray.forEach((path, index) => {
     cy.clickButton('Add Path');
-    cy.get(`[data-testid="array-list-box${ index }"] input[placeholder="e.g. /directory/in/your/repo"]`).type(path);
+    cy.get(`[data-testid="array-list-box${ index }"] input[placeholder="e.g. /directory/in/your/repo"]`)
+      .wait(2000)
+      .type(path);
   })
   cy.clickButton('Next');
   cy.get('button.btn').contains('Previous').should('be.visible');
