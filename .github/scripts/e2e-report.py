@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Markdown pass/fail report of UI-E2E runs whose title contains the given text: e2e-report.py <text>
+"""Markdown pass/fail report of the UI-E2E jobs of a milestone: e2e-report.py <milestone>
 
-Cancelled runs are skipped and in-progress runs only listed. Completed runs get one row per e2e job (i.e. per tag); for a
-failed job, the failed tests and their errors come from the `failed-tests-*` artifacts of master-e2e.yaml, or the failed
-step if no test failed.
+A run is included if one of its e2e jobs is named `e2e (<milestone>)` (see master-e2e.yaml). Cancelled runs are skipped
+and in-progress runs only listed. Completed runs get one row per e2e job of the milestone (i.e. per tag); for a failed
+job, the failed tests and their errors come from the `failed-tests-*` artifacts, or the failed step if no test failed.
 """
 
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -33,35 +32,24 @@ def first_failure(jobs):
                  for j in jobs if j["conclusion"] not in ("success", "skipped")), None)  # also timed_out, cancelled
 
 
-def analyze(run, workdir):
-    """One entry per e2e job (i.e. per tag) of a completed run."""
-    run_id, dest = str(run["databaseId"]), Path(workdir, str(run["databaseId"]))
-    if run["conclusion"] != "success":
-        gh("run", "download", run_id, "-p", "failed-tests-*", "-D", str(dest), check=False)  # none if no job got that far
-    results = {}  # tags -> failed tests, from one failed-tests.jsonl per failed e2e job
-    for f in dest.glob("*/failed-tests.jsonl"):
-        for line in f.read_text().splitlines():
-            test = json.loads(line)
-            results.setdefault(test["tags"], []).append(test)
+def milestone_jobs(run, milestone):
+    """Jobs of each master-e2e call whose e2e job is named for the milestone, by tag ("" for ui-e2e)."""
+    jobs = json.loads(gh("run", "view", str(run["databaseId"]), "--json", "jobs"))["jobs"]
+    # e2e job of each call: "ui / e2e (v2.13.2)" (ui-e2e) or "ui (@short) / e2e (v2.13.2)" (multi-tags)
+    callers = [j["name"].removesuffix(f" / e2e ({milestone})") for j in jobs if j["name"].endswith(f" / e2e ({milestone})")]
+    return {c.partition(" (")[2].rstrip(")"): [j for j in jobs if j["name"].startswith(f"{c} / ")] for c in callers}
 
-    groups = {}  # jobs of each master-e2e call: "ui / e2e" (ui-e2e) or "ui (@short) / e2e" (multi-tags)
-    all_jobs = json.loads(gh("run", "view", run_id, "--json", "jobs"))["jobs"]
-    for job in all_jobs:
-        caller, sep, _ = job["name"].partition(" / ")
-        if sep:
-            groups.setdefault(caller, []).append(job)
 
-    entries = []
-    for caller, jobs in groups.items():
-        m = re.search(r"\((@[^)]+)\)", caller)  # multi-tags only; a ui-e2e run has a single results artifact
-        tag = m.group(1) if m else ""
-        failed = first_failure(jobs)
-        tests = next((t for tags, t in results.items() if set(tag.split()) <= set(tags.split())), [])
-        entries.append({"run": run, "tag": tag, "failed": failed, "tests": tests})
-    if run["conclusion"] != "success" and not any(e["failed"] for e in entries):
-        # failed outside the e2e jobs, e.g. in the multi-tags `prepare` job, or before any job ran (startup_failure)
-        entries = [{"run": run, "tag": "", "failed": first_failure(all_jobs) or run["conclusion"], "tests": []}]
-    return entries
+def analyze(run, groups):
+    """One entry per e2e job (i.e. per tag) of the milestone."""
+    with tempfile.TemporaryDirectory() as dest:
+        if run["conclusion"] != "success":  # none if no job got that far
+            gh("run", "download", str(run["databaseId"]), "-p", "failed-tests-*", "-D", dest, check=False)
+        failed_tests = [json.loads(line) for f in Path(dest).glob("*/failed-tests.jsonl") for line in f.read_text().splitlines()]
+    return [{"run": run, "tag": tag, "failed": first_failure(jobs),
+             # a ui-e2e run has a single results artifact; multi-tags ones have tags "@install <tag>"
+             "tests": [t for t in failed_tests if not tag or tag in t["tags"].split()]}
+            for tag, jobs in groups.items()]
 
 
 def result(entry):
@@ -77,26 +65,25 @@ def result(entry):
 
 
 def main():
-    text = sys.argv[1]
+    milestone = sys.argv[1]
     entries, in_progress = [], []
-    with tempfile.TemporaryDirectory() as workdir:
-        for workflow in WORKFLOWS:
-            for run in json.loads(gh("run", "list", "--workflow", workflow, "--limit", str(LIMIT),
-                                     "--json", "databaseId,displayTitle,status,conclusion,url")):
-                if text.lower() not in run["displayTitle"].lower():
-                    continue
-                if run["status"] != "completed":  # queued, in progress, waiting, ...
-                    in_progress.append(run)
-                    continue
-                if run["conclusion"] == "cancelled":
-                    # stderr: shown in the job log, while stdout becomes the job summary
-                    print(f"Skipping cancelled run: {run['displayTitle']} ({run['url']})", file=sys.stderr)
-                    continue
-                entries += analyze(run, workdir)
+    for workflow in WORKFLOWS:
+        for run in json.loads(gh("run", "list", "--workflow", workflow, "--limit", str(LIMIT),
+                                 "--json", "databaseId,displayTitle,status,conclusion,url")):
+            groups = milestone_jobs(run, milestone)
+            if not groups:
+                continue
+            if run["status"] != "completed":  # queued, in progress, waiting, ...
+                in_progress.append(run)
+            elif run["conclusion"] == "cancelled":
+                # stderr: shown in the job log, while stdout becomes the job summary
+                print(f"Skipping cancelled run: {run['displayTitle']} ({run['url']})", file=sys.stderr)
+            else:
+                entries += analyze(run, groups)
 
     passed = sum(not e["failed"] for e in entries)
-    print(f"# UI-E2E test report: `{text}`\n")
-    print(f"Runs whose title contains `{text}`, from the last {LIMIT} runs of each workflow: **{passed}/{len(entries)} "
+    print(f"# UI-E2E test report: `{milestone}`\n")
+    print(f"E2E jobs of milestone `{milestone}`, from the last {LIMIT} runs of each workflow: **{passed}/{len(entries)} "
           f"e2e job(s) passed, {sum(len(e['tests']) for e in entries)} failed test(s)"
           + (f", {len(in_progress)} run(s) in progress" if in_progress else "") + "**.\n")
     print("| Run | Tag | Result |\n|---|---|---|")

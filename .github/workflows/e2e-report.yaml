@@ -1,13 +1,12 @@
-# Pass/fail report of UI-E2E and UI-E2E (multi-tags) runs whose title contains the given text,
-# written to the job summary
+# Pass/fail report of the UI-E2E and UI-E2E (multi-tags) e2e jobs of a milestone, written to the job summary
 name: E2E test report
-run-name: E2E test report - `${{ inputs.title_contains }}`
+run-name: E2E test report - `${{ inputs.milestone }}`
 
 on:
   workflow_dispatch:
     inputs:
-      title_contains:
-        description: Include runs whose title contains this text (case-insensitive), e.g. `prime-head/2.16`, `@full` or `[123]`
+      milestone:
+        description: Milestone of the e2e jobs to include, as shown in their name, e.g. `v2.13.2` or `v2.16.0-head`
         required: true
         type: string
 
@@ -26,5 +25,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # TEMPORARY: read runs from the upstream repo instead of the repo this workflow runs in
           GH_REPO: rancher/rancher-turtles-e2e
-          TITLE_CONTAINS: ${{ inputs.title_contains }}
-        run: python3 -I .github/scripts/e2e-report.py "${TITLE_CONTAINS}" >> "${GITHUB_STEP_SUMMARY}"
+          MILESTONE: ${{ inputs.milestone }}
+        run: python3 -I .github/scripts/e2e-report.py "${MILESTONE}" >> "${GITHUB_STEP_SUMMARY}"

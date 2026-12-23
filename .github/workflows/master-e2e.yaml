@@ -331,6 +331,8 @@ jobs:
           fi
 
   e2e:
+    # The milestone in the name lets .github/scripts/e2e-report.py find the jobs of a milestone
+    name: e2e (${{ needs.determine-milestone.outputs.milestone }})
     needs: [create-runner,determine-milestone]
     runs-on: ${{ needs.create-runner.outputs.uuid }}
     outputs:
