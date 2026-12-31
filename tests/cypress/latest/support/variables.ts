@@ -221,7 +221,7 @@ const buildTypeVersionMap = {
     kubeadm: 'v1.14.4',
     vsphere: 'v1.17.0',
     amazon: 'v2.13.0',
-    google: 'v1.13.1',
+    google: 'v1.14.0',
     azure: 'v1.27.0'
   }
 }
