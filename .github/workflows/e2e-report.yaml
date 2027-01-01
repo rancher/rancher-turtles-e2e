@@ -1,0 +1,29 @@
+# Pass/fail report of the UI-E2E and UI-E2E (multi-tags) e2e jobs of a milestone, written to the job summary
+name: E2E test report
+run-name: E2E test report - `${{ inputs.milestone }}`
+
+on:
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: Milestone of the e2e jobs to include, as shown in their name, e.g. `v2.13.2` or `v2.16.0-head`
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # TEMPORARY: read runs from the upstream repo instead of the repo this workflow runs in
+          GH_REPO: rancher/rancher-turtles-e2e
+          MILESTONE: ${{ inputs.milestone }}
+        run: python3 -I .github/scripts/e2e-report.py "${MILESTONE}" >> "${GITHUB_STEP_SUMMARY}"

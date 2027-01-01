@@ -12,3 +12,4 @@
 /tests/cypress/*/node_modules
 *package-lock.json
 /tests/vendor
+/tests/cypress/*/test-results
